@@ -90,11 +90,11 @@
     h += '<h3>Why the other options do not work</h3><ul class="whys">' + it.opts.map(function (o, i) {
       if (o.ok || (i === chosen && !right)) return '';
       return '<li><span class="let">' + ABC[i] + '</span>' + (it.optFig ? '<span class="mini">' + o.h + '</span><span>' : '<span><b>' + o.h + '.</b> ') + om(i) + GB.esc(o.why) + '</span></li>';
-    }).join('') + '</ul>' + (GB.concepts && GB.concepts[it.con] ? '<p class="con"><b>Concept: ' + GB.esc(GB.concepts[it.con].name) + '.</b> ' + GB.esc(GB.concepts[it.con].tip) + '</p>' : '') + '</div>';
+    }).join('') + '</ul>' + (GB.concepts && GB.concepts[it.con] ? '<p class="con"><b>Concept: ' + GB.esc(GB.concepts[it.con].name) + '.</b> ' + GB.esc(GB.concepts[it.con].tip) + '</p>' + (GB.lessonLink ? GB.lessonLink(it.con) : '') : '') + '</div>';
     return h;
   };
   GB.navMark = function (k) { // shows in the menu which screen is open
-    var m = { run: '', setup: '', make: '', newexam: '', exam: 'results', review: 'results', revenge: '' }, h = k in m ? m[k] : k; $$('.nav a[data-r]').forEach(function (a) { if (a.dataset.r === h) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    var m = { run: '', setup: '', make: '', newexam: '', exam: 'results', review: 'results', revenge: '', lesson: 'learn' }, h = k in m ? m[k] : k; $$('.nav a[data-r]').forEach(function (a) { if (a.dataset.r === h) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   };
   GB.dateStr = function (t) { return new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
 

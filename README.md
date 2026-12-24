@@ -44,6 +44,7 @@ A GitHub Pages site is public. Do not add a child's name, student ID, or score r
 | `js/questions.js`, `js/figures.js` | Number and figure questions |
 | `js/verbal-builder.js`, `js/sentence-builder.js`, `js/passage-builder.js` | Word, sentence, and reading questions |
 | `js/word-meanings.js` | What each word means, shown in explanations |
+| `videos/`, `js/lessons.js`, `js/lesson-data.js` | The 12 video lessons, their pages, and their chapters and text. The voice is made by the computer with Kokoro (Apache 2.0 license) and the handwriting font is Patrick Hand (OFL) |
 | `js/bank-achievement.js`, `js/bank-more.js`, `js/bank-verbal.js` | Math questions, the skill list, and older questions kept so that saved results can still be shown |
 | `js/practice-engine.js` | Question screens, written explanations, timer, tests, results |
 | `js/plan.js` | Schedule, daily practice, revenge tests |

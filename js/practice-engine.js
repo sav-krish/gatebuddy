@@ -111,6 +111,7 @@
       GB.plan.card(p) +
       '<div class="duo"><div class="card"><h2>Practice on demand</h2><p>A new question every time you press the button. You see right away if you got it, and why. If you miss one, you explain it in your own words before the next question.</p><div class="acts">' + (lk ? later : '<a class="btn" href="#make">Start practicing</a>') + '</div></div>' +
       '<div class="card"><h2>Practice test</h2><p>All nine question types in test order, with new questions and a 10-minute timer for each one. Results and explanations come at the end.</p><div class="acts">' + (lk ? later : '<a class="btn" href="#newexam">Set up a test</a>') + '</div></div></div>' +
+      '<div class="card row learncard"><div style="flex:1 1 320px"><h2>Video lessons</h2><p>New to a question type? Watch the lesson first. Each one teaches the question step by step, shows the traps, and gives you some to try.</p></div><a class="btn" href="#learn">Watch a lesson</a></div>' +
       '<div class="card" style="margin-bottom:20px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Questions you missed</h2>' + (miss.length ? '<a href="#missed">See all ' + miss.length + '</a>' : '') + '</div>' +
       (miss.length ? '<p class="muted" style="margin:6px 0 10px">' + (still ? still + ' still to fix' : 'All of them fixed') + (miss.length > still && still ? ', ' + (miss.length - still) + ' fixed' : '') + '.</p>' + miss.slice(0, 5).map(GB.tools.missRow).join('') : '<p class="muted" style="margin:8px 0 0">Every question you miss is saved here, with the right answer, the explanation, and what you wrote about it.</p>') + '</div>' +
       '<h2 style="margin-top:34px">Practice one question type</h2>' + (lk ? '<p class="muted">These open when today’s scheduled step is done.</p>' : '') +
@@ -125,7 +126,7 @@
   var TIMER = '<label class="sw"><span><b>Enable 10-minute timer</b><small class="muted">Counts down from 10:00 and submits the module when time runs out.</small></span><input type="checkbox" role="switch" id="timed"></label>';
   function setup(t) {
     var x = T[t], p = S.me(), L = level(), lv = lvName(L, t); if (!x) return go(''); if (GB.plan.locked(p)) return go('plan');
-    show('<div class="narrow portal"><p class="crumb"><a href="#">← Practice</a></p><form class="card" id="set"><span class="badge">' + x.bat + '</span><h1 style="font-size:1.8rem;margin-top:12px">' + x.name + ' – ' + lv + '</h1><p>' + x.how + '</p><p class="note"><b>Strategy:</b> ' + x.tip + '</p>' + stashNote(p) +
+    show('<div class="narrow portal"><p class="crumb"><a href="#">← Practice</a></p><form class="card" id="set"><span class="badge">' + x.bat + '</span><h1 style="font-size:1.8rem;margin-top:12px">' + x.name + ' – ' + lv + '</h1><p>' + x.how + '</p><p class="note"><b>Strategy:</b> ' + x.tip + '</p>' + GB.lessonLink(t) + stashNote(p) +
       radios('mode', 'How do you want to practice?', [['learn', 'Practice', 'Right or wrong after each question, with the explanation. If you miss one, you write why before the next question.'], ['test', 'Test', 'No help until the end. Then you get your results and every explanation.']]) +
       radios('len', 'Length', [['q', 'Short set', x.quick + ' questions'], ['f', x.bat === 'Achievement' ? 'Longer set' : 'Full module', x.full + ' questions' + (x.bat === 'Achievement' ? '' : ', the same number as the real ' + lv + ' subtest')]]) +
       '<div id="tmr" hidden>' + TIMER + '</div>' +
@@ -361,7 +362,7 @@
   function route() {
     clearInterval(tick); drafted(); S.update(function (p) { if (p.active) spend(p.active); }); if (window.speechSynthesis) speechSynthesis.cancel(); var h = location.hash.slice(1).split('='), k = h[0], v = h[1];
     if (/^(setup|newexam|make|revenge)$/.test(k) && owed(S.me().active) >= 0) return go('run'); // the explanation comes first
-    if (GB.navMark) GB.navMark(k); ({ setup: setup, run: run, review: review, results: results, missed: GB.tools.missed, backup: GB.tools.backup, newexam: newExam, exam: exam, plan: GB.plan.page, revenge: GB.plan.revenge, make: GB.tools.page, skills: GB.tools.skills, sheet: GB.tools.sheet }[k] || portal)(v);
+    if (GB.navMark) GB.navMark(k); ({ setup: setup, run: run, review: review, results: results, missed: GB.tools.missed, backup: GB.tools.backup, newexam: newExam, exam: exam, plan: GB.plan.page, revenge: GB.plan.revenge, make: GB.tools.page, skills: GB.tools.skills, sheet: GB.tools.sheet, learn: GB.learn.list, lesson: GB.learn.lesson }[k] || portal)(v);
   }
   document.addEventListener('DOMContentLoaded', function () {
     app = $('#app'); if (!app) return;
