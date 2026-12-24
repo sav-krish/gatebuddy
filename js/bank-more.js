@@ -183,7 +183,7 @@
     },
     fracsum: function (r) {
       var d1 = r.pick([2, 3, 4]), d2 = r.pick([5, 6, 8]), n1 = r.int(1, d1 - 1), n2 = r.int(1, d2 - 1), w1 = r.int(1, 3), w2 = r.int(1, 3), W = w1 + w2 + r.int(2, 3), L = d1 * d2 / gcd(d1, d2), A = (w1 * d1 + n1) * L / d1, B = (w2 * d2 + n2) * L / d2, X = W * L - A - B, w = r.pick(WHO); if (X <= 0 || gcd(n2, d2) > 1 || gcd(n1, d1) > 1) return null;
-      return { s: w + ' plans to walk ' + W + ' miles. ' + w + ' walks ' + w1 + ' ' + n1 + '/' + d1 + ' miles before lunch and ' + w2 + ' ' + n2 + '/' + d2 + ' miles after lunch. How many miles are left?', ans: X, show: function (v) { return mixed(v, L) + (v === L ? ' mile' : ' miles'); }, // v counts pieces of size 1/L
+      return { s: w + ' plans to walk ' + W + ' miles. ' + w + ' walks ' + w1 + ' ' + n1 + '/' + d1 + ' miles before lunch and ' + w2 + ' ' + n2 + '/' + d2 + ' miles after lunch. How many miles are left?', ans: X, show: function (v) { return mixed(v, L) + (v <= L ? ' mile' : ' miles'); }, // v counts pieces of size 1/L
         bad: [[A + B, 'This is the distance already walked, not the distance left.'], [W * L - A, 'This leaves out the walk after lunch.'], [(W - w1 - w2) * L, 'This ignores the fractions.'], [W * L - B, 'This leaves out the walk before lunch.'], [X + L, 'This forgets to regroup one whole mile.']],
         st: ['Use a common denominator of ' + L + ': ' + n1 + '/' + d1 + ' = ' + n1 * L / d1 + '/' + L + ' and ' + n2 + '/' + d2 + ' = ' + n2 * L / d2 + '/' + L + '.', 'Walked so far: ' + mixed(A + B, L) + ' miles.', W + ' − ' + mixed(A + B, L) + ' = ' + mixed(X, L) + '.'], rule: 'Fractions need the same denominator before you add or subtract.', check: function (v) { return eq(v / L + w1 + n1 / d1 + w2 + n2 / d2, W); } };
     },

@@ -1,6 +1,6 @@
 /* GateBuddy – app.js
-   Shared by every page: menu, saved progress (this browser only), nickname sign-in,
-   device transfer, the sample question on the home page, and date labels. */
+   Shared by every page: menu, saved progress (this browser only), backup codes,
+   the drawing of options and explanations, text size, and date labels. */
 (function () {
   'use strict';
   var GB = window.GB = window.GB || {}, KEY = 'gatebuddy.v1', mem = null;
@@ -11,6 +11,7 @@
   /* ---------- storage ---------- */
   function blank(name) { return { name: name, created: Date.now(), sessions: [], seen: {}, tick: 1, missed: {}, active: null, exam: null }; }
   function fresh() { return { v: 1, cur: 'guest', profiles: { guest: blank('Guest') } }; }
+  function used(p) { return !!(p.sessions.length || p.active || p.plan || p.exam); }
   function read() {
     if (mem) return mem;
     try { var d = JSON.parse(localStorage.getItem(KEY)); if (d && d.v === 1 && d.profiles && d.profiles[d.cur]) return d; } catch (e) { /* unreadable: start clean */ }
@@ -26,49 +27,45 @@
       try { localStorage.setItem(KEY, JSON.stringify(d)); mem = null; GB.saveFailed = false; return true; }
       catch (e) { mem = d; GB.saveFailed = true; return false; } // private window or full storage: keep going for this visit
     },
-    signIn: function (name) {
-      name = String(name).replace(/\s+/g, ' ').trim().slice(0, 24); if (!name) return false;
-      var d = read(), id = Object.keys(d.profiles).filter(function (k) { return k !== 'guest' && d.profiles[k].name.toLowerCase() === name.toLowerCase(); })[0];
-      if (!id) {
-        id = 'p' + Date.now().toString(36);
-        var g = d.profiles.guest; // progress made before signing in moves to the first nickname
-        if (g.sessions.length || g.active || g.exam) { d.profiles[id] = g; g.name = name; d.profiles.guest = blank('Guest'); } else d.profiles[id] = blank(name);
-      }
-      d.cur = id; return this.write(d) || true;
-    },
-    signOut: function () { var d = read(); d.cur = 'guest'; this.write(d); },
-    remove: function (id) { var d = read(); delete d.profiles[id]; if (!d.profiles.guest) d.profiles.guest = blank('Guest'); if (d.cur === id) d.cur = 'guest'; this.write(d); }
+    /* names that hold results. Earlier versions could keep several; now there is one, and the others can still be opened from the backup screen */
+    names: function () { var d = read(); return Object.keys(d.profiles).filter(function (k) { return k === d.cur || used(d.profiles[k]); }).map(function (k) { return { id: k, name: d.profiles[k].name, n: d.profiles[k].sessions.length, cur: k === d.cur }; }); },
+    open: function (id) { var d = read(); if (d.profiles[id]) { d.cur = id; this.write(d); } },
+    erase: function () { return this.write(fresh()); }
   };
 
-  /* ---------- device transfer: a text code, no server ---------- */
+  /* ---------- backup: a text code, no server ---------- */
   var TYPES = ['va', 'sc', 'vc', 'na', 'np', 'ns', 'fm', 'pf', 'fc', 'rd', 'ma'];
   GB.exportCode = function () { var p = JSON.parse(JSON.stringify(GB.store.me())); p.active = null; p.exam = null; delete p.sheets; return 'GB1.' + btoa(unescape(encodeURIComponent(JSON.stringify(p)))); };
   function okRef(r) { return r && TYPES.indexOf(r.t) >= 0 && isFinite(r.s) && [1, 2, 3].indexOf(r.d) >= 0 && (r.k === undefined || isFinite(r.k)) && (r.l === undefined || r.l === 11 || r.l === 12) && (r.g === undefined || r.g === 3); }
   var ID = /^[a-z0-9]{1,40}$/i, CON = /^[a-z]{2}\.[a-zA-Z0-9]{1,14}$/;
   function nums(a, n) { return Array.isArray(a) && a.length === n ? a.map(function (v) { return +v || 0; }) : undefined; }
+  function words(a, n) { return Array.isArray(a) && a.length === n && a.some(Boolean) ? a.map(function (v) { return typeof v === 'string' && v ? v.slice(0, 2000) : null; }) : undefined; }
   function okPlan(q) { // keep a schedule from another device only if every part of it is valid
     if (!q || !ID.test(q.id) || !Array.isArray(q.days) || !Array.isArray(q.dates)) return null; var n = q.rounds, days = q.days.filter(function (d) { return [0, 1, 2, 3, 4, 5, 6].indexOf(d) >= 0; });
-    if (n % 1 || n < 2 || n > 50 || !days.length || q.dates.length !== n * (q.ach ? 5 : 4) || !q.dates.every(function (d) { return /^\d{4}-\d\d-\d\d$/.test(d); })) return null;
-    return { id: q.id, at: +q.at || 1, level: q.level === 11 ? 11 : 12, full: !!q.full, ach: !!q.ach, lock: !!q.lock, days: days, rounds: n, dates: q.dates };
+    var dd = []; for (var i = 0; i < n && i < 50; i++) dd.push(q.dd ? +q.dd[i] || 0 : 0);
+    if (n % 1 || n < 2 || n > 50 || !days.length || dd.some(function (v) { return v % 1 || v < 0 || v > 60; }) || q.dates.length !== n * (q.ach ? 5 : 4) + dd.reduce(function (a, b) { return a + b; }, 0) || !q.dates.every(function (d) { return /^\d{4}-\d\d-\d\d$/.test(d); })) return null;
+    return { id: q.id, at: +q.at || 1, level: q.level === 11 ? 11 : 12, full: !!q.full, ach: !!q.ach, lock: !!q.lock, days: days, rounds: n, dates: q.dates, dd: dd, dn: [10, 15, 20].indexOf(q.dn) >= 0 ? q.dn : 10 };
   }
   GB.importCode = function (txt) {
-    txt = String(txt).replace(/\s+/g, ''); if (txt.slice(0, 4) !== 'GB1.') throw new Error('That does not look like a GateBuddy transfer code. A code starts with “GB1.”');
-    var p; try { p = JSON.parse(decodeURIComponent(escape(atob(txt.slice(4))))); } catch (e) { throw new Error('The code is incomplete. Copy the whole code from the other device and try again.'); }
+    txt = String(txt).replace(/\s+/g, ''); if (txt.slice(0, 4) !== 'GB1.') throw new Error('That does not look like a GateBuddy backup code. A code starts with “GB1.”');
+    var p; try { p = JSON.parse(decodeURIComponent(escape(atob(txt.slice(4))))); } catch (e) { throw new Error('The code is incomplete. Copy the whole code and try again.'); }
     var q = blank(String(p.name || 'Student').slice(0, 24));
     q.sessions = (Array.isArray(p.sessions) ? p.sessions : []).filter(function (s) { return s && Array.isArray(s.refs) && s.refs.every(okRef) && Array.isArray(s.ans) && isFinite(s.at) && isFinite(s.right) && isFinite(s.total); })
-      .map(function (s) { return { id: ID.test(s.id) ? s.id : 's' + (+s.at).toString(36) + s.refs.length, type: TYPES.indexOf(s.type) >= 0 ? s.type : 'mix', label: s.label ? String(s.label).slice(0, 40) : undefined, at: +s.at, dur: +s.dur || 0, timed: !!s.timed, mode: s.mode === 'learn' || s.mode === 'rev' ? s.mode : 'test', auto: !!s.auto, examId: ID.test(s.examId) ? s.examId : undefined, rev: ID.test(s.rev) ? s.rev : undefined, l: s.l === 11 ? 11 : 12, c: Array.isArray(s.c) && s.c.length === s.refs.length && s.c.every(function (x) { return CON.test(x); }) ? s.c : undefined, took: nums(s.took, s.refs.length), lim: nums(s.lim, s.refs.length), refs: s.refs, ans: s.ans.map(function (a) { return a === null ? null : +a; }), ok: (s.ok || []).map(Boolean), h: (s.h || []).map(String), right: +s.right, total: +s.total }; });
+      .map(function (s) { return { id: ID.test(s.id) ? s.id : 's' + (+s.at).toString(36) + s.refs.length, type: TYPES.indexOf(s.type) >= 0 ? s.type : 'mix', label: s.label ? String(s.label).slice(0, 70) : undefined, at: +s.at, dur: +s.dur || 0, timed: !!s.timed, mode: s.mode === 'learn' || s.mode === 'rev' ? s.mode : 'test', auto: !!s.auto, examId: ID.test(s.examId) ? s.examId : undefined, rev: ID.test(s.rev) ? s.rev : undefined, l: s.l === 11 ? 11 : 12, c: Array.isArray(s.c) && s.c.length === s.refs.length && s.c.every(function (x) { return CON.test(x); }) ? s.c : undefined, notes: words(s.notes, s.refs.length), took: nums(s.took, s.refs.length), lim: nums(s.lim, s.refs.length), refs: s.refs, ans: s.ans.map(function (a) { return a === null ? null : +a; }), ok: (s.ok || []).map(Boolean), h: (s.h || []).map(String), right: +s.right, total: +s.total }; });
     Object.keys(p.missed || {}).forEach(function (k) { var m = p.missed[k]; if (/^[a-z0-9]+$/.test(k) && m && okRef(m.ref)) q.missed[k] = { ref: m.ref, at: +m.at || 0, fixed: !!m.fixed }; });
     TYPES.forEach(function (t) { var s = (p.seen || {})[t]; if (s) { q.seen[t] = {}; Object.keys(s).forEach(function (k) { if (/^[a-z0-9]+$/.test(k)) q.seen[t][k] = +s[k] || 1; }); } });
     q.tick = +p.tick || 1; q.plan = okPlan(p.plan); if (p.level === 11 || p.level === 12) q.level = p.level;
-    var d = GB.store.all(), id = Object.keys(d.profiles).filter(function (k) { return k !== 'guest' && d.profiles[k].name.toLowerCase() === q.name.toLowerCase(); })[0], name = q.name.toLowerCase() === 'guest' ? 'Student' : q.name; q.name = name;
-    if (id) { // same nickname on both devices: keep every session from each
-      var o = d.profiles[id], have = {}; o.sessions.forEach(function (s) { have[s.id] = have[s.at + '_' + s.type] = 1; });
-      q.sessions.forEach(function (s) { if (!have[s.id] && !have[s.at + '_' + s.type]) o.sessions.push(s); }); o.sessions.sort(function (a, b) { return a.at - b.at; });
-      Object.keys(q.missed).forEach(function (k) { if (!o.missed[k] || q.missed[k].at > o.missed[k].at) o.missed[k] = q.missed[k]; });
-      Object.keys(q.seen).forEach(function (t) { o.seen[t] = Object.assign({}, q.seen[t], o.seen[t]); }); o.tick = Math.max(o.tick, q.tick);
-      if (q.plan && (!o.plan || q.plan.at > o.plan.at || (q.plan.id === o.plan.id && q.plan.rounds > o.plan.rounds))) { o.plan = q.plan; if (o.exam && o.exam.plan) o.exam = null; } if (!o.level) o.level = q.level;
-    } else { id = 'p' + Date.now().toString(36); d.profiles[id] = q; }
-    d.cur = id; if (!GB.store.write(d)) throw new Error('This browser would not save the progress. Check that it is not a private window.'); return name;
+    var d = GB.store.all(), o = d.profiles[d.cur], have = {}, added = 0; // everything goes into the one set of results on this device; nothing already here is lost
+    o.sessions.forEach(function (s) { have[s.id] = have[s.at + '_' + s.type] = s; });
+    q.sessions.forEach(function (s) {
+      var h = have[s.id] || have[s.at + '_' + s.type]; if (!h) { o.sessions.push(s); added++; return; }
+      if (s.notes && h.refs.length === s.refs.length) h.notes = s.refs.map(function (_, i) { return (h.notes && h.notes[i]) || s.notes[i]; });
+    });
+    o.sessions.sort(function (a, b) { return a.at - b.at; });
+    Object.keys(q.missed).forEach(function (k) { if (!o.missed[k] || q.missed[k].at > o.missed[k].at) o.missed[k] = q.missed[k]; });
+    Object.keys(q.seen).forEach(function (t) { o.seen[t] = Object.assign({}, q.seen[t], o.seen[t]); }); o.tick = Math.max(o.tick, q.tick);
+    if (q.plan && (!o.plan || q.plan.at > o.plan.at || (q.plan.id === o.plan.id && q.plan.dates.length > o.plan.dates.length))) { o.plan = q.plan; if (o.exam && o.exam.plan) o.exam = null; } if (!o.level) o.level = q.level;
+    if (!GB.store.write(d)) throw new Error('This browser would not save the results. Check that it is not a private window.'); return added;
   };
 
   /* ---------- shared drawing of options and explanations ---------- */
@@ -94,12 +91,15 @@
     }).join('') + '</ul>' + (GB.concepts && GB.concepts[it.con] ? '<p class="con"><b>Concept: ' + GB.esc(GB.concepts[it.con].name) + '.</b> ' + GB.esc(GB.concepts[it.con].tip) + '</p>' : '') + '</div>';
     return h;
   };
+  GB.navMark = function (k) { // shows in the menu which screen is open
+    var m = { run: '', setup: '', make: '', newexam: '', exam: 'results', review: 'results', revenge: '' }, h = k in m ? m[k] : k; $$('.nav a[data-r]').forEach(function (a) { if (a.dataset.r === h) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  };
   GB.dateStr = function (t) { return new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
 
   /* ---------- page behavior ---------- */
   function header() {
     var b = $('.menu'), n = $('.nav'); if (b) b.addEventListener('click', function () { var o = n.classList.toggle('open'); b.setAttribute('aria-expanded', o); });
-    var a = $('[data-account]'); if (a && GB.store.id() !== 'guest') a.textContent = 'Hi, ' + GB.store.me().name;
+    if (n) n.addEventListener('click', function (e) { if (e.target.closest('a')) { n.classList.remove('open'); b.setAttribute('aria-expanded', false); } });
   }
   /* Label key dates as past, current or upcoming, using Central Time dates. */
   function dates() {
@@ -112,23 +112,6 @@
       else { n = days(f); e.textContent = 'Starts in ' + n + ' day' + (n === 1 ? '' : 's'); e.className = 'state soon'; }
     });
   }
-  function demo() { // a new question of the chosen type, each time it is asked for
-    var box = $('#demo'), type = 'fm'; if (!box) return; var N = [['fm', 'Figures'], ['ns', 'Numbers'], ['sc', 'Words']];
-    box.innerHTML = '<div class="chips" role="group" aria-label="Question type">' + N.map(function (n) { return '<button type="button" data-t="' + n[0] + '">' + n[1] + '</button>'; }).join('') + '</div><div id="dq"></div>'; var out = $('#dq', box);
-    function next() {
-      var it = GB.build({ t: type, s: Math.floor(Math.random() * 4294967295), d: 2 }); if (!it) return;
-      $$('[data-t]', box).forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.t === type); });
-      out.innerHTML = '<h2>' + GB.types[type].name + '</h2><p class="small muted" style="margin:0">' + (type === 'fm' ? 'The top row shows a change. Which option completes the bottom row?' : it.prompt) + '</p><div class="dstem">' + it.stem + '</div>' + GB.optionsHtml(it, 'demo', null, false) + '<div aria-live="polite"></div>';
-      out.onchange = function (e) {
-        out.onchange = null; var c = +e.target.value, ok = c === it.answer;
-        $('.opts', out).outerHTML = GB.optionsHtml(it, 'demo', c, true);
-        $('[aria-live]', out).innerHTML = '<div class="fb"><h2 class="' + (ok ? 'ok' : 'no') + '">' + (ok ? '✓ Correct' : '✕ The answer is ' + ABC[it.answer]) + '</h2><p>' + (ok ? '' : GB.esc(it.opts[c].why) + ' ') + GB.esc(it.rule) + '</p><button class="btn small" type="button">Generate another</button></div>';
-        $('.fb button', out).onclick = next;
-      };
-    }
-    box.addEventListener('click', function (e) { var b = e.target.closest('[data-t]'); if (b) { type = b.dataset.t; next(); } });
-    next();
-  }
   /* text size: standard, large, largest. The choice is remembered on this device. */
   GB.sizeLabel = function () { size(); };
   function size(step) {
@@ -136,35 +119,10 @@
     try { localStorage.setItem(k, v); } catch (e) { /* no storage */ } document.documentElement.style.fontSize = ['', '112.5%', '125%'][v]; document.documentElement.classList.toggle('big', v > 0);
     $$('[data-size]').forEach(function (b) { b.textContent = 'Text size: ' + ['standard', 'large', 'largest'][v]; });
   }
-  function account() {
-    var r = $('#account'); if (!r) return;
-    function draw(msg, err) {
-      var d = GB.store.all(), me = GB.store.me(), guest = d.cur === 'guest', others = Object.keys(d.profiles).filter(function (k) { return k !== 'guest'; });
-      r.innerHTML = (msg ? '<div class="note' + (err ? ' warn' : '') + '" role="status"><p>' + GB.esc(msg) + '</p></div>' : '') +
-        '<div class="card" id="signin"><h2>' + (guest ? 'Sign in with a nickname' : 'Signed in as ' + GB.esc(me.name)) + '</h2>' +
-        (guest ? '<p>Pick any nickname. There is no password or email. Results are saved in this browser only.</p><form id="fs"><label class="f" for="nick">Nickname</label><div class="row"><input id="nick" type="text" maxlength="24" autocomplete="off" required style="flex:1 1 220px;width:auto"><button class="btn">Sign in</button></div></form><p class="small muted" style="margin:12px 0 0">Use a nickname, not a full name.</p>' :
-          '<p>' + me.sessions.length + ' completed module' + (me.sessions.length === 1 ? '' : 's') + ' saved on this device.</p><div class="row"><a class="btn" href="practice/index.html">Go to practice</a><a class="btn alt" href="practice/index.html#results">My results</a><button class="btn alt" data-a="out">Sign out</button></div>') +
-        (others.length ? '<h3 style="margin-top:26px">Students on this device</h3>' + others.map(function (k) { return '<div class="row" style="border-top:1px solid var(--line);padding:9px 0"><span style="flex:1;color:var(--ink);font-weight:600">' + GB.esc(d.profiles[k].name) + (k === d.cur ? ' <span class="state now">Signed in</span>' : '') + '</span>' + (k !== d.cur ? '<button class="link" data-a="use" data-id="' + k + '">Switch to ' + GB.esc(d.profiles[k].name) + '</button>' : '') + '<button class="link" style="color:var(--bad)" data-a="del" data-id="' + k + '">Delete</button></div>'; }).join('') : '') + '</div>' +
-        '<div class="card" id="connect" style="margin-top:22px"><h2>Connect a device</h2><p>GateBuddy has no server, so results move between devices with a transfer code.</p><div class="two" style="margin:0"><div><h3>1. On the device with results</h3><p>Create a code, then send it to yourself by email or message.</p><button class="btn alt" data-a="exp">Create transfer code</button><div id="exp" hidden style="margin-top:12px"><label class="f" for="code">Transfer code</label><textarea id="code" readonly></textarea><div class="row" style="margin-top:8px"><button class="btn small" data-a="copy">Copy code</button><button class="btn small alt" data-a="file">Download as a file</button></div></div></div>' +
-        '<div><h3>2. On the new device</h3><form id="fi"><label class="f" for="paste">Paste the code here</label><textarea id="paste" required></textarea><button class="btn small" style="margin-top:8px">Add results to this device</button></form></div></div></div>';
-      if (guest) $('#fs').onsubmit = function (e) { e.preventDefault(); if (GB.store.signIn($('#nick').value)) { draw('You are signed in. Results will be saved under this nickname.'); header0(); } };
-      $('#fi').onsubmit = function (e) { e.preventDefault(); try { var n = GB.importCode($('#paste').value); draw('Results for ' + n + ' are now on this device.'); header0(); window.scrollTo(0, 0); } catch (x) { draw(x.message, true); window.scrollTo(0, 0); } };
-    }
-    function header0() { var a = $('[data-account]'); if (a) a.textContent = GB.store.id() === 'guest' ? 'Sign in' : 'Hi, ' + GB.store.me().name; }
-    r.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-a]'); if (!b) return; var a = b.dataset.a, d;
-      if (a === 'out') { GB.store.signOut(); draw('Signed out. Saved results stay on this device.'); }
-      if (a === 'use') { d = GB.store.all(); d.cur = b.dataset.id; GB.store.write(d); draw('Switched to ' + GB.store.me().name + '.'); }
-      if (a === 'del') { d = GB.store.all().profiles[b.dataset.id]; if (confirm('Delete ' + d.name + ' and all of their saved results from this device? This cannot be undone.')) { GB.store.remove(b.dataset.id); draw('Deleted.'); } }
-      if (a === 'exp') { $('#exp').hidden = false; $('#code').value = GB.exportCode(); $('#code').select(); }
-      if (a === 'copy') { var c = $('#code'); c.select(); (navigator.clipboard ? navigator.clipboard.writeText(c.value) : Promise.reject()).catch(function () { document.execCommand('copy'); }).then(function () { b.textContent = 'Copied'; }); }
-      if (a === 'file') { var l = document.createElement('a'); l.href = URL.createObjectURL(new Blob([$('#code').value], { type: 'text/plain' })); l.download = 'gatebuddy-progress.txt'; l.click(); }
-      header0();
-    });
-    draw();
-  }
+  /* If the open name is empty but results were saved under another one, open the one with the most results. */
+  (function () { var d = read(); if (used(d.profiles[d.cur])) return; var b = Object.keys(d.profiles).filter(function (k) { return used(d.profiles[k]); }).sort(function (x, y) { return d.profiles[y].sessions.length - d.profiles[x].sessions.length; })[0]; if (b) GB.store.open(b); })();
   document.addEventListener('DOMContentLoaded', function () {
-    header(); dates(); demo(); account(); size();
+    header(); dates(); size();
     document.addEventListener('click', function (e) { if (e.target.closest('[data-size]')) size(true); });
   });
 })();
