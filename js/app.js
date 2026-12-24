@@ -79,15 +79,17 @@
   };
   GB.feedbackHtml = function (it, chosen) {
     var a = it.opts[it.answer], right = chosen === it.answer, none = chosen === null || chosen === undefined || chosen < 0;
+    var word = GB.meansHtml && !it.optFig, means = word ? GB.meansHtml(it) : '', om = function (i) { return word ? GB.optMeans(it, i) : ''; }, moved = means && /^(va|vc)$/.test(it.type);
     var h = '<div class="fb"><h2 class="' + (right ? 'ok' : 'no') + '">' + (right ? '✓ Correct' : none ? '✕ No answer given' : '✕ Not quite') + '</h2>';
-    h += '<p>The correct answer is <b>' + ABC[it.answer] + (it.optFig ? '' : ' (' + a.h + ')') + '</b>.</p>';
-    if (!right && !none) h += '<p><b>Why ' + ABC[chosen] + ' is wrong:</b> ' + GB.esc(it.opts[chosen].why) + '</p>';
-    h += '<h3>' + (it.type === 'rd' ? 'Where to look' : 'The reasoning') + '</h3><p>' + GB.esc(it.rule) + '</p>';
+    h += '<p>The correct answer is <b>' + ABC[it.answer] + (it.optFig ? '' : ' (' + a.h + ')') + '</b>. ' + (it.type === 'sc' ? '' : om(it.answer)) + '</p>';
+    if (!right && !none) h += '<p><b>Why ' + ABC[chosen] + ' is wrong:</b> ' + om(chosen) + GB.esc(it.opts[chosen].why) + '</p>';
+    h += means;
+    if (!moved || it.steps.length) h += '<h3>' + (it.type === 'rd' ? 'Where to look' : 'The reasoning') + '</h3>' + (moved ? '' : '<p>' + GB.esc(it.rule) + '</p>');
     if (it.type === 'rd') h += '<p><b>Why ' + ABC[it.answer] + ' is right:</b> ' + GB.esc(a.why) + '</p>';
     if (it.steps.length) h += '<ol class="steps">' + it.steps.map(function (s) { return '<li>' + GB.esc(s) + '</li>'; }).join('') + '</ol>';
     h += '<h3>Why the other options do not work</h3><ul class="whys">' + it.opts.map(function (o, i) {
       if (o.ok || (i === chosen && !right)) return '';
-      return '<li><span class="let">' + ABC[i] + '</span>' + (it.optFig ? '<span class="mini">' + o.h + '</span><span>' : '<span><b>' + o.h + '.</b> ') + GB.esc(o.why) + '</span></li>';
+      return '<li><span class="let">' + ABC[i] + '</span>' + (it.optFig ? '<span class="mini">' + o.h + '</span><span>' : '<span><b>' + o.h + '.</b> ') + om(i) + GB.esc(o.why) + '</span></li>';
     }).join('') + '</ul>' + (GB.concepts && GB.concepts[it.con] ? '<p class="con"><b>Concept: ' + GB.esc(GB.concepts[it.con].name) + '.</b> ' + GB.esc(GB.concepts[it.con].tip) + '</p>' : '') + '</div>';
     return h;
   };

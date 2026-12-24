@@ -108,6 +108,8 @@ fieldset { border: 0; padding: 14px 0; margin: 0; border-top: 1px solid var(--li
 
 .dots span { width: 38px; height: 38px; border-radius: 10px; border: 1.5px solid var(--line-strong); background: #fff; font-weight: 600; display: grid; place-items: center; } .dots .cur { outline: 3px solid var(--blue); outline-offset: 1px; }
 .qbar > i { background: var(--teal); border-radius: 0; } .qbar.off { visibility: hidden; }
+.mean { margin: 0 0 .9em; } .mean > div { display: flex; gap: 4px 14px; padding: 8px 0; border-top: 1px solid var(--line); } .mean > div:first-child { border-top: 0; padding-top: 2px; } .mean dt { flex: none; width: 9.5em; font-weight: 700; overflow-wrap: anywhere; } .mean dd { margin: 0; min-width: 0; } .mean .ctx { display: block; color: var(--muted); font-size: .94rem; }
+@media (max-width: 560px) { .mean > div { flex-direction: column; } .mean dt { width: auto; } }
 .fb .con { margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
 
 /* schedule */

@@ -84,6 +84,7 @@
     'The kingdom enjoyed a ___ century, during which trade grew and no one went hungry.|prosperous|desolate,turbulent,stagnant,precarious|trade grew and no one went hungry|restate|2|12'
   ];
   D.colorful = 'full of color'; D.strategic = 'carefully planned to reach a goal'; D.accustomed = 'used to something'; D.collaborating = 'working together'; D.competing = 'trying to win against each other'; D.arguing = 'disagreeing out loud'; D.insisting = 'demanding firmly'; D.resting = 'taking a break';
+  GB.defs = D;
   GB.missingWords = [];
   function def(w) { if (!D[w]) GB.missingWords.push(w); return D[w]; }
   SC.forEach(function (l) {
